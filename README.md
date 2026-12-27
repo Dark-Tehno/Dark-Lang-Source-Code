@@ -12,7 +12,7 @@ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 See the License for the specific language governing permissions and
 limitations under the License. -->
 <div align="center">
-  <img src="https://www.vsp210.ru/static/img/image-not_bg.png" alt="Логотип Dark" width="150" height="150">
+  <img src="https://www.vsp210.ru/static/images/dark-lang/image-not_bg.png" alt="Логотип Dark" width="150" height="150">
   <h1>Dark Programming Language</h1>
   <p>Исходный код интерпретируемого языка программирования Dark, написанного на Python. Современный, динамический язык, созданный с акцентом на простоту и эффективность.</p>
 
