@@ -35,7 +35,8 @@ TOKEN_SPEC = [
     ('STRING',  r'"""(?:.|\n)*?"""|\'\'\'(?:.|\n)*?\'\'\'|`(?:.|\n)*?`|"(?:\\.|[^"\\])*"|\'(?:\\.|[^\\\'])*\''),
     ('COMMENT', r'#.*|<!--(?:.|\n)*?-->'),
     ('RELOP',   r'==|!=|<>|<=|>=|<|>'),
-    ('OP',      r'[\+\-\*/]'),
+    ('OPASSIGN', r'\+=|-='),
+    ('OP',      r'[\+\-\*/%]'),
     ('ASSIGN',  r'='),
     ('LPAR',    r'\('),
     ('RPAR',    r'\)'),
@@ -52,7 +53,7 @@ TOKEN_SPEC = [
     ('MISMATCH', r'.'),
 ]
 
-KEYWORDS = {'print', 'println', 'assert', 'enumerate', 'if', 'then', 'end', 'while', 'do', 'input', 'to_int', 'to_str', 'type', 'else', 'import', 'true', 'false', 'function', 'return', 'for', 'in', 'to_float', 'try', 'except', 'and', 'or', 'not', 'class', 'use', 'from'}
+KEYWORDS = {'print', 'println', 'assert', 'enumerate', 'if', 'then', 'end', 'while', 'do', 'input', 'to_int', 'to_str', 'type', 'else', 'import', 'true', 'false', 'function', 'return', 'for', 'in', 'to_float', 'try', 'except', 'and', 'or', 'not', 'class', 'use', 'from', 'break', 'continue', 'raise', 'none'}
 
 master_re = re.compile('|'.join(f'(?P<{name}>{pattern})' for name,pattern in TOKEN_SPEC))
 
@@ -102,6 +103,8 @@ def lex(text):
             tokens.append(Token('STRING', (processed_val, quote_type), token_line_num, col))
         elif kind == 'RELOP':
             tokens.append(Token('RELOP', val, line_num, col))
+        elif kind in ('OPASSIGN', 'OP'):
+            tokens.append(Token(kind, val, line_num, col))
         elif kind == 'OP':
             tokens.append(Token('OP', val, line_num, col))
         elif kind in ('ASSIGN', 'LPAR', 'RPAR', 'SEMI', 'DOT', 'COMMA', 'LBRACKET', 'RBRACKET', 'LBRACE', 'RBRACE', 'COLON'):

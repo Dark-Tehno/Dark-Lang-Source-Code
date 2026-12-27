@@ -37,6 +37,7 @@ binop_templates = {
     "-": templates.code_binop_minus,
     "*": templates.code_binop_mul,
     "/": templates.code_binop_div,
+    "%": templates.code_binop_mod,
     ">": templates.code_binop_more,
     "<": templates.code_binop_less,
     ">=": templates.code_binop_more_eq,
@@ -126,6 +127,8 @@ def _expression_to_code(node, imported_native_modules=None):
 
     node_type = node[0]
 
+    if node_type == 'none':
+        return 'None'
     if node_type in ['var', 'num', 'float']:
         if node_type == 'var' and node[1] in imported_native_modules:
             return imported_native_modules[node[1]]
@@ -244,6 +247,14 @@ def _translate_statement_block(block, indent_level, imported_native_modules):
             var_name = stmt_params[0]
             var_expression = stmt_params[1]
             code += f"{indent}{templates.code_var.format(var_name=var_name, var_data=_expression_to_code(var_expression, imported_native_modules))}\n"
+        elif stmt_token == "aug_assign":
+            target = _expression_to_code(stmt_params[0], imported_native_modules)
+            value = _expression_to_code(stmt_params[2], imported_native_modules)
+            code += f"{indent}{target} {stmt_params[1]}= {value}\n"
+        elif stmt_token in ("break", "continue"):
+            code += f"{indent}{stmt_token}\n"
+        elif stmt_token == "raise":
+            code += f"{indent}raise Exception({_expression_to_code(stmt_params[0], imported_native_modules)})\n"
         elif stmt_token == "expr":
             expression_code = _expression_to_code(stmt_params[0], imported_native_modules)
             if expression_code:

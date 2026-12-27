@@ -12,7 +12,6 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 import os
-import requests
 from dark_code.native_modules import NATIVE_MODULES
 from dark_code.lexer import lex
 from dark_code.parser import Parser
@@ -100,6 +99,7 @@ class StaticAnalyzer:
             self.analyzed_files[module_name] = {} 
 
             try:
+                import requests
                 response = requests.get(module_name)
                 response.raise_for_status()
                 src = response.text
@@ -195,17 +195,22 @@ class StaticAnalyzer:
                     self.define(var_name, {'type': 'variable'})
             elif stmt[0] == 'import':
                 module_name, line = stmt[1], stmt[2]
+                if isinstance(module_name, tuple): module_name = module_name[0]
                 script_dir = os.path.dirname(file_path)
                 module_exports = self._get_or_analyze_module(module_name, script_dir, line)
                 if module_exports is not None:
-                    self.define(module_name, {'type': 'module', 'exports': module_exports})
+                    is_python = module_exports.get('type') == 'python_extension'
+                    self.define(module_name, {'type': 'variable'} if is_python else {'type': 'module', 'exports': module_exports})
             elif stmt[0] == 'from_import':
                 module_name, import_name, line = stmt[1], stmt[2], stmt[3]
+                if isinstance(module_name, tuple): module_name = module_name[0]
                 script_dir = os.path.dirname(file_path)
                 module_exports = self._get_or_analyze_module(module_name, script_dir, line)
                 if module_exports is not None:
                     for imported_name in import_name:
-                        if imported_name not in module_exports:
+                        if module_exports.get('type') == 'python_extension':
+                            self.define(imported_name, {'type': 'variable'})
+                        elif imported_name not in module_exports:
                             self.add_error(f"Имя '{imported_name}' не найдено в модуле '{module_name}'", line, self.current_file_path)
                         else:
                             self.define(imported_name, module_exports[imported_name])
@@ -239,7 +244,7 @@ class StaticAnalyzer:
                 func_name = callable_node[1]
                 func_info = self.find(func_name)
                 if func_info:
-                    if func_info['type'] not in ('function', 'builtin_function', 'class'):
+                    if func_info['type'] not in ('function', 'builtin_function', 'class', 'native_function'):
                         self.add_error(f"Попытка вызова не-функции и не-класса '{func_name}'", call_line)
                     elif func_info['type'] in ('function', 'builtin_function'):
                         expected_args = func_info.get('params')
@@ -291,22 +296,21 @@ class StaticAnalyzer:
             self.visit_expr(node[1], line); self.visit_expr(node[2], line)
 
     
+    def _visit_body(self, body):
+        for stmt_node in body or []:
+            self.visit_stmt(stmt_node)
     def visit_stmt_if(self, n):
-        clauses, false_body, line = n[1], n[2], n[3]
-        for cond_expr, body in clauses:
-            self.visit_expr(cond_expr, line)
-            self.enter_scope()
-            for stmt_node in body:
-                self.visit_stmt(stmt_node)
-            self.exit_scope()
-        if false_body:
-            self.enter_scope()
-            for stmt_node in false_body:
-                self.visit_stmt(stmt_node)
-            self.exit_scope()
-    def visit_stmt_while(self, n): self.visit_expr(n[1], n[3]); self.enter_scope(); [self.visit_stmt(s) for s in n[2]]; self.exit_scope()
-    def visit_stmt_for(self, n): self.visit_expr(n[2], n[4]); self.enter_scope(); self.define(n[1], {'type': 'variable'}); [self.visit_stmt(s) for s in n[3]]; self.exit_scope()
-    def visit_stmt_func_def(self, n): self.enter_scope(); [self.define(p, {'type': 'parameter'}) for p in n[2]]; [self.visit_stmt(s) for s in n[3]]; self.exit_scope()
+        for cond_expr, body in n[1]:
+            self.visit_expr(cond_expr, n[3])
+            self._visit_body(body)
+        self._visit_body(n[2])
+    def visit_stmt_while(self, n): self.visit_expr(n[1], n[3]); self._visit_body(n[2])
+    def visit_stmt_for(self, n): self.visit_expr(n[2], n[4]); self.define(n[1], {'type': 'variable'}); self._visit_body(n[3])
+    def visit_stmt_multi_assign(self, n):
+        for value in n[2]: self.visit_expr(value, n[3])
+        for target in n[1]:
+            if target[0] == 'var': self.define(target[1], {'type': 'variable'})
+    def visit_stmt_func_def(self, n): self.define(n[1], {'type': 'function', 'params': len(n[2])}) if len(self.scopes) > 1 else None; self.enter_scope(); [self.define(p, {'type': 'parameter'}) for p in n[2]]; [self.visit_stmt(s) for s in n[3]]; self.exit_scope()
     def visit_stmt_class_def(self, node):
         _, name, parent_name, method_nodes, line = node
 
@@ -315,8 +319,12 @@ class StaticAnalyzer:
             if not parent_info or parent_info.get('type') != 'class':
                 self.add_error(f"Базовый класс '{parent_name}' не найден или не является классом", line)
         
+        self.enter_scope()
+        if parent_name:
+            self.define('super', {'type': 'variable'})
         for method_node in method_nodes:
             self.visit_stmt(method_node)
+        self.exit_scope()
     def visit_stmt_try_except(self, n): self.enter_scope(); [self.visit_stmt(s) for s in n[1]]; self.exit_scope(); self.enter_scope(); self.define(n[2], {'type': 'variable'}) if n[2] else None; [self.visit_stmt(s) for s in n[3]]; self.exit_scope()
     def visit_stmt_assign(self, n): self.visit_expr(n[2], n[3]); self.define(n[1], {'type': 'variable'})
     def visit_stmt_index_assign(self, n): self.visit_expr(n[1], n[4]); self.visit_expr(n[2], n[4]); self.visit_expr(n[3], n[4])
@@ -325,3 +333,7 @@ class StaticAnalyzer:
     def visit_stmt_print(self, n): [self.visit_expr(arg, n[2]) for arg in n[1]]
     def visit_stmt_println(self, n): [self.visit_expr(arg, n[2]) for arg in n[1]]
     def visit_stmt_import(self, n): pass
+    def visit_stmt_raise(self, n): self.visit_expr(n[1], n[2])
+    def visit_stmt_aug_assign(self, n):
+        self.visit_expr(n[1], n[4]); self.visit_expr(n[3], n[4])
+        if n[1][0] == 'var': self.define(n[1][1], {'type': 'variable'})

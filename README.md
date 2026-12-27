@@ -23,7 +23,7 @@ limitations under the License. -->
   </p>
 
   <p>
-    <a href="https://vsp210.ru/dark-lang/"><img src="https://img.shields.io/badge/version-2.0.0-blue.svg" alt="Version"></a>
+    <a href="https://vsp210.ru/dark-lang/"><img src="https://img.shields.io/badge/version-26.12.1-blue.svg" alt="Version"></a>
     <img src="https://img.shields.io/badge/language-Python-blue.svg" alt="Python language">
     <img src="https://img.shields.io/github/license/Dark-Tehno/Dark-Lang-Source-Code" alt="License">
   </p>
@@ -33,7 +33,17 @@ limitations under the License. -->
 
 Этот репозиторий содержит полный исходный код интерпретатора языка, включая лексер, парсер, исполнитель, а также все встроенные модули.
 
-## 🎉 Что нового в 2.0.0
+## 🎉 Что нового в 26.12.1
+
+*   `break` и `continue` в циклах, `%`, `+=`, `-=`.
+*   `raise` для своих ошибок, значение `none`, вызов родительских методов через `super`.
+*   Предупреждения о локальной переменной, которая выглядит как попытка изменить глобальную.
+*   Модуль `docs`: HTML-страница с картой вызовов и кодом проекта.
+*   `--check` больше не падает на файлах с `use` и `from`.
+
+> **Совместимость.** `break`, `continue`, `raise` и `none` стали ключевыми словами. `none` теперь считается ложью и печатается как `none`.
+
+## Что было в 2.0.0
 
 Главное событие этого релиза — **система компиляции завершена** и больше не помечена как экспериментальная: `--compile` компилирует скрипт Dark в набор Python-файлов и, при необходимости, собирает из них нативный standalone-исполняемый файл через **Nuitka**.
 
@@ -47,6 +57,7 @@ limitations under the License. -->
 *   **Мощная интеграция с Python:**
     *   Возможность писать **модули-расширения** на Python и импортировать их в Dark.
     *   Прямое выполнение Python-кода из Dark-скриптов с помощью модуля `python` (директива `#!USE_WITH_PYTHON`).
+*   **Документация проекта:** `docs.create("main.dark", "docs.html")` после `use "docs"`.
 *   **Импорт модулей из интернета:** можно импортировать `.dark`-модуль напрямую по URL.
 *   **Инструменты для разработки:**
     *   **VS Code расширение** с подсветкой синтаксиса, IntelliSense, линтером и запуском кода.
@@ -99,10 +110,10 @@ type_writer(history, 0.05)
 3.  **Настройте VS Code (Windows)**, указав путь к исполняемому файлу `dark_start.exe` в `settings.json`:
     ```json
     {
-        "dark.executorPath": "C:\Program Files (x86)\Dark-Lang\dark_start.exe"
+        "dark.executorPath": "C:\\Program Files (x86)\\Dark-Lang\\dark_start.exe"
     }
     ```
-    (Линус версия сделает всё сама)
+    (В Linux расширение найдёт `dark` само)
 
 4.  **Создайте свой первый файл** `script.dark` и запустите его с помощью иконки ▶ в редакторе или через консоль.
 

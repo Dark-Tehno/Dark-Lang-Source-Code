@@ -35,6 +35,7 @@ code_binop_plus = "{left} + {right}"
 code_binop_minus = "{left} - {right}"
 code_binop_mul = "{left} * {right}"
 code_binop_div = "{left} / {right}"
+code_binop_mod = "{left} % {right}"
 
 # logical_op:
 code_logical_op_and = "{left} and {right}"

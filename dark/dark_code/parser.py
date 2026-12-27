@@ -19,7 +19,8 @@ class Parser:
         self.tokens = tokens
         self.i = 0
         self.errors = []
-        
+        self.loops = 0
+
     def cur(self):
         return self.tokens[self.i]
     
@@ -58,6 +59,17 @@ class Parser:
     def stmt(self):
         tok = self.cur()
         line = tok.line
+        if tok.type in ('BREAK', 'CONTINUE'):
+            if not self.loops:
+                raise DarkSyntaxError(f"'{tok.type.lower()}' можно использовать только внутри цикла", line=line, col=tok.col)
+            self.eat()
+            if self.cur().type == 'SEMI': self.eat('SEMI')
+            return (tok.type.lower(), line)
+        if tok.type == 'RAISE':
+            self.eat('RAISE')
+            value = self.expr()
+            if self.cur().type == 'SEMI': self.eat('SEMI')
+            return ('raise', value, line)
         if tok.type == 'PRINT':
             self.eat('PRINT')
             self.eat('LPAR')
@@ -131,9 +143,13 @@ class Parser:
                 self.eat('SEMI')
             self.eat('DO')
             body = []
-            while self.cur().type not in ('END', 'EOF'):
-                if self.cur().type == 'SEMI': self.eat('SEMI'); continue
-                body.append(self.stmt())
+            outer_loops, self.loops = self.loops, 0
+            try:
+                while self.cur().type not in ('END', 'EOF'):
+                    if self.cur().type == 'SEMI': self.eat('SEMI'); continue
+                    body.append(self.stmt())
+            finally:
+                self.loops = outer_loops
             self.eat('END')
             if self.cur().type == 'SEMI': self.eat('SEMI')
             return ('func_def', name, params, body, line)
@@ -185,12 +201,7 @@ class Parser:
             self.eat('WHILE')
             cond = self.expr()
             self.eat('DO')
-            body = []
-            while self.cur().type not in ('END','EOF'):
-                if self.cur().type == 'SEMI':
-                    self.eat('SEMI')
-                    continue
-                body.append(self.stmt())
+            body = self.loop_body()
             self.eat('END')
             if self.cur().type == 'SEMI': self.eat('SEMI')
             return ('while', cond, body, line)
@@ -200,12 +211,7 @@ class Parser:
             self.eat('IN')
             iterable_expr = self.expr()
             self.eat('DO')
-            body = []
-            while self.cur().type not in ('END', 'EOF'):
-                if self.cur().type == 'SEMI':
-                    self.eat('SEMI')
-                    continue
-                body.append(self.stmt())
+            body = self.loop_body()
             self.eat('END')
             if self.cur().type == 'SEMI': self.eat('SEMI')
             return ('for', var_name, iterable_expr, body, line)
@@ -235,6 +241,14 @@ class Parser:
             return self.class_def()
 
         node = self.expr()
+
+        if self.cur().type == 'OPASSIGN':
+            op_tok = self.eat('OPASSIGN')
+            if node[0] not in ('var', 'member_access', 'index_access'):
+                raise DarkSyntaxError("Invalid target for assignment", line=op_tok.line, col=op_tok.col)
+            value = self.expr()
+            if self.cur().type == 'SEMI': self.eat('SEMI')
+            return ('aug_assign', node, op_tok.value[0], value, op_tok.line)
 
         if self.cur().type == 'COMMA':
             targets = [node]
@@ -285,6 +299,17 @@ class Parser:
         if self.cur().type == 'SEMI':
             self.eat('SEMI')
         return ('expr', node, line) 
+
+    def loop_body(self):
+        body = []
+        self.loops += 1
+        try:
+            while self.cur().type not in ('END', 'EOF'):
+                if self.cur().type == 'SEMI': self.eat('SEMI'); continue
+                body.append(self.stmt())
+        finally:
+            self.loops -= 1
+        return body
 
     def class_def(self):
         self.eat('CLASS')
@@ -339,7 +364,7 @@ class Parser:
 
     def mul_expr(self):
         node = self.primary()
-        while self.cur().type == 'OP' and self.cur().value in ('*','/'):
+        while self.cur().type == 'OP' and self.cur().value in ('*','/','%'):
             op_tok = self.eat('OP')
             op = op_tok.value
             node = ('binop', op, node, self.primary(), op_tok.line)
@@ -399,6 +424,9 @@ class Parser:
             else:
                 val, quote = tok.value, '"'
             return ('str', val, quote, tok.line)
+        if tok.type == 'NONE':
+            self.eat('NONE')
+            return ('none', tok.line)
         if tok.type == 'TRUE':
             self.eat('TRUE')
             return ('bool', True, tok.line)

@@ -14,33 +14,40 @@
 import sys
 import io
 import os
-import shutil 
+import shutil
 import pickle
 import re
-import requests
 import configparser
-import DarkCustom
-import nuitka
 
-
-try:
-    import tkinter
-    from tkinter import ttk
-    import queue
-    import threading
-    import itertools
-    import sqlite3
-    import socket
-    import ssl
-    import json
-    import xml.etree.ElementTree
-    import multiprocessing
-except ImportError:
-    pass
+def _bundle_hints():
+    """Никогда не вызывается. Нужна только сборке Nuitka (--standalone): она
+    находит модули для упаковки по статическим импортам, в том числе внутри
+    функций. Эти модули нужны релизу для --compile, для python.exec и для
+    Python-расширений. Раньше они импортировались на верхнем уровне и
+    загружались при каждом запуске скрипта (requests один давал ~170 мс).
+    Теперь они упаковываются, но загружаются только по требованию."""
+    import requests
+    import DarkCustom
+    import nuitka
+    try:
+        import tkinter
+        from tkinter import ttk
+        import queue
+        import threading
+        import itertools
+        import sqlite3
+        import socket
+        import ssl
+        import json
+        import xml.etree.ElementTree
+        import multiprocessing
+    except ImportError:
+        pass
 
 from dark_code import data
 from dark_code.dark_lang import Parser, lex, run, DarkRuntimeError, StaticAnalyzer
 from dark_code.dark_exceptions import translate_syntax_error_message
+from dark_code.dark_warnings import find_warnings
 
 FROZEN_SCRIPT_CONTENT = None
 
@@ -83,6 +90,9 @@ def check_script(file_name):
                 translated_message = translate_syntax_error_message(e.message)
                 print(f"Синтаксическая ошибка в файле {os.path.abspath(file_name)}:{e.line}:{e.column}: {translated_message}", file=sys.stderr)
             sys.exit(1)
+        for line, message in find_warnings(ast):
+            print(f"Предупреждение в файле {os.path.abspath(file_name)}:{line}:1: {message}", file=sys.stderr)
+
         analyzer = StaticAnalyzer()
         semantic_errors = analyzer.analyze(ast, os.path.abspath(file_name), use_with_python=use_with_python)
         if semantic_errors:

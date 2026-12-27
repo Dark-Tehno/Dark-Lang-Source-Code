@@ -12,16 +12,45 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 import random as python_random
+# dark_http и dark_weather импортируют requests на уровне модуля, поэтому
+# грузятся только при первом обращении к соответствующему модулю, а не при
+# каждом запуске интерпретатора.
 from dark_code.dark_extensions.dark_color import *
-from dark_code.dark_extensions.dark_http import *
 from dark_code.dark_extensions.dark_math import *
 from dark_code.dark_extensions.dark_os import *
 from dark_code.dark_extensions.dark_stdlib import *
 from dark_code.dark_extensions.dark_time import *
 from dark_code.dark_extensions.dark_vsp210 import *
 from dark_code.dark_extensions.dark_file import *
-from dark_code.dark_extensions.dark_weather import *
 from dark_code.dark_extensions.dark_docs import *
+
+# Импорты внутри функций написаны с литеральными именами намеренно: Nuitka
+# находит модули для упаковки по статическим импортам и не увидит
+# importlib.import_module(переменная). Сигнатура (args) сохранена:
+# интерпретатор определяет по ней, нужно ли передавать env.
+def _http_get(args):
+    from dark_code.dark_extensions import dark_http
+    return dark_http.native_http_get(args)
+
+def _http_post(args):
+    from dark_code.dark_extensions import dark_http
+    return dark_http.native_http_post(args)
+
+def _http_json(args):
+    from dark_code.dark_extensions import dark_http
+    return dark_http.native_http_json(args)
+
+def _http_text(args):
+    from dark_code.dark_extensions import dark_http
+    return dark_http.native_http_text(args)
+
+def _weather_initialization(args):
+    from dark_code.dark_extensions import dark_weather
+    return dark_weather.native_weather_initialization(args)
+
+def _weather_get_weather(args):
+    from dark_code.dark_extensions import dark_weather
+    return dark_weather.native_weather_get_weather(args)
 
 def native_python_exec(args, env):
     """
@@ -82,10 +111,10 @@ NATIVE_MODULES = {
         'str_replace': native_stdlib_str_replace,
     },
     'http': {
-        'get': native_http_get,
-        'post': native_http_post,
-        'json': native_http_json,
-        'text': native_http_text,
+        'get': _http_get,
+        'post': _http_post,
+        'json': _http_json,
+        'text': _http_text,
     },
     'time': {
         'time': native_time_time,
@@ -148,8 +177,11 @@ NATIVE_MODULES = {
         'dark_brown': lambda args: color(args, 'dark_brown'),
         'light_gray': lambda args: color(args, 'light_gray'),
     },
+    'docs': {
+        'create': native_docs_create,
+    },
     'weather': {
-        'initialization': native_weather_initialization,
-        'get_weather': native_weather_get_weather,
+        'initialization': _weather_initialization,
+        'get_weather': _weather_get_weather,
     }
 }

@@ -360,7 +360,7 @@ tr:last-child td{border-bottom:none;}
       <circle cx="13" cy="13" r="11" stroke="url(#dmark)" stroke-width="2.4"/>
       <path d="M9.5 7.5H13.2C15.9 7.5 18 9.7 18 13C18 16.3 15.9 18.5 13.2 18.5H9.5V7.5Z" stroke="url(#dmark)" stroke-width="1.8" stroke-linejoin="round"/>
     </svg>
-    Dark.Lang<span class="ver">v2.0.0</span>
+    Dark.Lang<span class="ver">v26.12.1</span>
   </div>
   <span class="search-toggle-space"></span>
   <nav class="top-links">
@@ -396,7 +396,7 @@ tr:last-child td{border-bottom:none;}
     <section class="tab-panel active" id="tab-intro" data-tab="intro">
       <div class="hero">
         <div>
-          <div class="eyebrow">Документация · Dark 2.0.0</div>
+          <div class="eyebrow">Документация · Dark 26.12.1</div>
           <h1>Язык для тех, кто дочитывает до <code style="font-size:.62em;">end</code>.</h1>
           <p class="tagline">Dark — простой, динамический язык программирования. Понятный синтаксис, ООП, менеджер пакетов и компилятор в исполняемый файл — всё в одном интерпретаторе.</p>
           <p class="sub">Эта документация поможет изучить синтаксис языка и его стандартную библиотеку — от первой переменной до сборки собственного `.exe`.</p>
@@ -501,6 +501,12 @@ println(person["name"]) # Выведет "Alex"
 
 # Через точку (если ключ - валидный идентификатор)
 println(person.age) # Выведет 30</code></pre>
+      <p><strong>Отсутствие значения:</strong> <code>none</code>. В условиях считается ложью. Его возвращают, например, <code>dict.get()</code> и <code>dict.pop()</code>, когда ключа нет.</p>
+<pre><code class="lang-dark">result = none
+if result == none then
+    println("Пока пусто")
+end</code></pre>
+<p><code>true</code> и <code>false</code> участвуют в арифметике как числа: <code>true + 1</code> даёт <code>2</code>.</p>
       </div>
 
       <div class="subpanel" data-sub="syntax-operators" id="syntax-operators">
@@ -529,6 +535,13 @@ if not (a &gt; b) then
     println("a не больше b")
 end</code></pre>
         <p>Операторы поддерживают «короткое замыкание» (short-circuiting): в выражении <code>A and B</code>, если <code>A</code> ложно, то <code>B</code> не вычисляется.</p>
+      <h4>Остаток от деления, += и -=</h4>
+<p><code>%</code> возвращает остаток от деления. <code>+=</code> и <code>-=</code> изменяют переменную, атрибут или элемент коллекции.</p>
+<pre><code class="lang-dark">println(7 % 3)      # 1
+total = 10
+total += 5
+total -= 3
+println(total)      # 12</code></pre>
       </div>
 
       <div class="subpanel" data-sub="syntax-control" id="syntax-control">
@@ -553,6 +566,13 @@ end</code></pre>
 for item in my_list do
     println(item)
 end</code></pre>
+      <h4>break и continue</h4>
+<p><code>break</code> прерывает цикл, <code>continue</code> переходит к следующему шагу. Обе команды работают только внутри циклов.</p>
+<pre><code class="lang-dark">for n in [1, 2, 3, 4, 5, 6] do
+    if n % 2 == 0 then continue end
+    if n &gt; 4 then break end
+    println(n)      # 1, затем 3
+end</code></pre>
       </div>
 
       <div class="subpanel" data-sub="syntax-functions" id="syntax-functions">
@@ -572,6 +592,15 @@ println(result) # Выведет 8</code></pre>
     end
     println("Доступ разрешен.")
 end</code></pre>
+      <h4>Локальные и глобальные переменные</h4>
+<p>Присваивание внутри функции всегда создаёт локальную переменную. Если это похоже на неудачную попытку изменить глобальную (имя читают до присваивания или присваивают и не используют), Dark выводит предупреждение, но не останавливает программу.</p>
+<pre><code class="lang-dark">total = 0
+function add() do
+    total += 1      # предупреждение: глобальная total не изменится
+end
+add()
+println(total)      # 0</code></pre>
+<p>Отключить предупреждения при запуске можно переменной окружения <code>DARK_NO_WARNINGS=1</code>. Имена, начинающиеся с <code>_</code>, не проверяются.</p>
       </div>
 
       <div class="subpanel" data-sub="syntax-try" id="syntax-try">
@@ -609,6 +638,20 @@ middle_function()</code></pre>
     result = 10 / 0
 except e do
     println("Произошла ошибка: " + e["message"])
+end</code></pre>
+      <h4>raise</h4>
+<p><code>raise значение</code> вызывает ошибку. Текст доступен в <code>e.message</code>.</p>
+<pre><code class="lang-dark">function divide(a, b) do
+    if b == 0 then
+        raise "делить на ноль нельзя"
+    end
+    return a / b
+end
+
+try do
+    divide(1, 0)
+except e do
+    println(e.message)
 end</code></pre>
       </div>
 
@@ -702,6 +745,29 @@ end</code></pre>
 println(my_dog.name) # Выведет "Рекс"</code></pre>
       <p>Атрибуты — переменные, принадлежащие объекту. Методы — функции класса, работающие с данными объекта.</p>
 
+      <h3 id="oop-super">Вызов методов родителя (super)</h3>
+      <p><code>super.метод()</code> внутри класса-наследника вызывает метод родительского класса для того же объекта.</p>
+<pre><code class="lang-dark">class Animal do
+    function __main__(object, name) do
+        object.name = name
+    end
+    function info(object) do
+        return object.name
+    end
+end
+
+class Dog(Animal) do
+    function __main__(object, name, age) do
+        super.__main__(name)
+        object.age = age
+    end
+    function info(object) do
+        return super.info() + ", лет: " + object.age
+    end
+end
+
+println(Dog("Рекс", 3).info())   # Рекс, лет: 3</code></pre>
+
       <h3 id="oop-special-methods">Специальные методы</h3>
       <p>Можно определить, как стандартные операторы (<code>+</code>, <code>*</code>, <code>==</code> и т.д.) работают с экземплярами класса — через специальные методы.</p>
       <table>
@@ -711,6 +777,7 @@ println(my_dog.name) # Выведет "Рекс"</code></pre>
           <tr><td><code>-</code></td><td><code>__sub__</code></td><td>Вычитание</td></tr>
           <tr><td><code>*</code></td><td><code>__mul__</code></td><td>Умножение</td></tr>
           <tr><td><code>/</code></td><td><code>__div__</code></td><td>Деление</td></tr>
+          <tr><td><code>%</code></td><td><code>__mod__</code></td><td>Остаток от деления</td></tr>
           <tr><td><code>==</code></td><td><code>__eq__</code></td><td>Равенство</td></tr>
           <tr><td><code>!=</code></td><td><code>__ne__</code></td><td>Неравенство</td></tr>
           <tr><td><code>&lt;</code></td><td><code>__lt__</code></td><td>Меньше чем</td></tr>
@@ -784,7 +851,7 @@ println(my_account.get_balance()) # Выведет 1000
         <h4>to_float(value)</h4>
         <p>Преобразует значение в число с плавающей точкой. Рекомендуется использовать с <code>try…except</code>.</p>
         <h4>type(value)</h4>
-        <p>Возвращает тип значения (например, <code>"string"</code>, <code>"number"</code>).</p>
+        <p>Возвращает тип значения: <code>"int"</code>, <code>"float"</code>, <code>"str"</code>, <code>"list"</code>, <code>"dict"</code>, <code>"function"</code>, <code>"class"</code>, <code>"instance"</code>, <code>"none"</code>. Для <code>true</code> и <code>false</code> возвращает <code>"int"</code>.</p>
         <h4>enumerate(list_or_string)</h4>
         <p>Возвращает список пар <code>[индекс, значение]</code> — работает со списками и строками. Удобно сочетать с циклом <code>for</code> и множественным присваиванием:</p>
 <pre><code class="lang-dark">fruits = ["яблоко", "груша", "слива"]
@@ -825,8 +892,8 @@ end</code></pre>
         <h4>my_dict.keys()</h4><p>Возвращает список всех ключей.</p>
         <h4>my_dict.values()</h4><p>Возвращает список всех значений.</p>
         <h4>my_dict.items()</h4><p>Возвращает список пар ключ-значение (в виде списков из двух элементов).</p>
-        <h4>my_dict.get(key, default)</h4><p>Возвращает значение по ключу или <code>default</code>, если ключ не найден.</p>
-        <h4>my_dict.pop(key, default)</h4><p>Удаляет ключ и возвращает его значение; если не найден — <code>default</code> или ошибка.</p>
+        <h4>my_dict.get(key)</h4><p>Возвращает значение по ключу или <code>none</code>, если ключ не найден.</p>
+        <h4>my_dict.pop(key)</h4><p>Удаляет ключ и возвращает его значение; если ключа нет, возвращает <code>none</code>.</p>
         <h4>my_dict.popitem()</h4><p>Удаляет и возвращает последнюю пару ключ-значение как список из двух элементов.</p>
         <h4>my_dict.clear()</h4><p>Удаляет все элементы из словаря.</p>
         <h4>my_dict.update(other_dict)</h4><p>Добавляет пары ключ-значение из <code>other_dict</code>.</p>
@@ -850,6 +917,7 @@ end</code></pre>
         <button class="pill" data-sub="m-color">color</button>
         <button class="pill" data-sub="m-weather">weather</button>
         <button class="pill" data-sub="m-python">python</button>
+        <button class="pill" data-sub="m-docs">docs</button>
       </div>
 
       <div class="subpanel active" data-sub="m-vsp210" id="module-vsp210">
@@ -1015,6 +1083,15 @@ println(data)</code></pre>
         <h4>python.exec(code_string)</h4>
         <p>Выполняет код Python (переданный строкой) в текущем окружении Dark. Позволяет обмениваться переменными между Dark и Python — см. пример во вкладке «Синтаксис → Директивы».</p>
       </div>
+    
+      <div class="subpanel" data-sub="m-docs" id="module-docs">
+        <h3 style="margin-top:0">Модуль docs</h3>
+        <p>Создаёт HTML-страницу проекта: карту вызовов, сведения о параметрах и возвращаемых значениях и код всех файлов. Типы определяются по коду приблизительно.</p>
+        <h4>docs.create(path, output?)</h4>
+        <p><code>path</code> — главный файл или папка проекта, <code>output</code> — имя результата (по умолчанию <code>docs.html</code>). Возвращает полный путь к созданному файлу. Работает только в интерпретаторе.</p>
+<pre><code class="lang-dark">use "docs"
+docs.create("main.dark", "docs.html")</code></pre>
+      </div>
     </section>
 
     <section class="tab-panel" id="tab-extensions" data-tab="extensions">
@@ -1137,13 +1214,13 @@ def get_module(**kwargs):
 
       <dl class="flags-list">
         <dt id="check">--check</dt>
-        <dd>Проверяет синтаксис указанного файла без его выполнения. Полезно для быстрой проверки кода на ошибки.
+        <dd>Проверяет синтаксис и семантику файла без его выполнения. Ошибки и предупреждения выводятся в stderr; одни только предупреждения не меняют код выхода.
 <pre><code class="lang-plain">dark --check my_script.dark</code></pre>
         </dd>
 
-        <dt id="compile">--compile <span style="color:var(--text-faint);font-weight:500;">(экспериментально)</span></dt>
+        <dt id="compile">--compile</dt>
         <dd>Компилирует файл Dark в набор Python-файлов и, опционально, в нативный исполняемый файл через <strong>Nuitka</strong>.
-          <p style="margin-top:1em">На данный момент компиляция поддерживает большинство конструкций языка, но может не работать с некоторыми специфическими фичами — тестируйте на простых скриптах.</p>
+          <p style="margin-top:1em">Компилятор пока не поддерживает <code>super</code>, предупреждения о переменных и модуль <code>docs</code>. Такие программы запускайте интерпретатором.</p>
           <p><strong>Флаги компиляции:</strong></p>
           <ul>
             <li><code>--out &lt;путь&gt;</code> — каталог вывода компиляции (по умолчанию <code>dark_py_build</code> в рабочей директории). После генерации Python-кода вызывает Nuitka для сборки standalone-исполняемого файла.</li>
@@ -1331,7 +1408,7 @@ deactivate</code></pre>
   });
 
   /* ---------- Dark syntax highlighter ---------- */
-  var KEYWORDS = /\b(if|then|else|while|for|in|return|try|except|do|end|import|use|from|function|class|and|or|not|true|false)\b/;
+  var KEYWORDS = /\b(if|then|else|while|for|in|return|try|except|do|end|import|use|from|function|class|and|or|not|true|false|none|break|continue|raise|super)\b/;
   var BUILTINS = /\b(print|println|input|to_int|to_str|to_float|type)\b/;
   var TOKEN_RE = /(#!.*)|(#.*)|("""[\s\S]*?"""|'''[\s\S]*?'''|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`[^`]*`)|(\b\d+(?:\.\d+)?\b)|(\b(?:if|then|else|while|for|in|return|try|except|do|end|import|use|from|function|class|and|or|not|true|false)\b)|(\b(?:print|println|input|to_int|to_str|to_float|type)\b)|([a-zA-Z_]\w*)(?=\s*\()|([a-zA-Z_]\w*)/g;
 
